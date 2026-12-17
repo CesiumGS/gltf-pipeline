@@ -1662,4 +1662,65 @@ describe("removes unused materials, textures, images, samplers", () => {
 
     expect(newTransmissionIdx).not.toBe(newBaseColorIdx);
   });
+
+  it("keeps and remaps textures referenced by material extensions", function () {
+    const gltf = {
+      materials: [
+        {
+          extensions: {
+            KHR_materials_clearcoat: {
+              clearcoatTexture: { index: 1 },
+            },
+            KHR_materials_anisotropy: {
+              anisotropyTexture: { index: 2 },
+            },
+            KHR_materials_iridescence: {
+              iridescenceThicknessTexture: { index: 3 },
+            },
+          },
+        },
+      ],
+      textures: [
+        { source: 0, sampler: 0 },
+        { source: 1, sampler: 0 },
+        { source: 2, sampler: 0 },
+        { source: 3, sampler: 0 },
+      ],
+      images: [
+        { name: "unused" },
+        { name: "clearcoat" },
+        { name: "anisotropy" },
+        { name: "iridescence" },
+      ],
+      samplers: [{}],
+      meshes: [
+        {
+          primitives: [
+            {
+              material: 0,
+            },
+          ],
+        },
+      ],
+    };
+
+    removeUnusedElements(gltf, ["texture", "sampler", "image"]);
+
+    expect(gltf.textures.length).toBe(3);
+    expect(gltf.images.map((image) => image.name)).toEqual([
+      "clearcoat",
+      "anisotropy",
+      "iridescence",
+    ]);
+
+    const extensions = gltf.materials[0].extensions;
+    const indices = [
+      extensions.KHR_materials_clearcoat.clearcoatTexture.index,
+      extensions.KHR_materials_anisotropy.anisotropyTexture.index,
+      extensions.KHR_materials_iridescence.iridescenceThicknessTexture.index,
+    ];
+    expect(
+      indices.map((index) => gltf.images[gltf.textures[index].source].name),
+    ).toEqual(["clearcoat", "anisotropy", "iridescence"]);
+  });
 });
