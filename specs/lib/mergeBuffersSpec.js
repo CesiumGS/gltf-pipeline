@@ -333,4 +333,69 @@ describe("mergeBuffers", () => {
     expect(gltf.buffers[6].extras._pipeline.source).toEqual(expectedBuffer6);
     expect(gltf.buffers[6].name).toBe("buffer-2");
   });
+
+  it("preserves buffers added without pipeline extras", () => {
+    const source = Buffer.from([1, 2, 3, 4]);
+    const customBuffer = {
+      byteLength: 8,
+      uri: "custom.bin",
+    };
+    const gltf = {
+      buffers: [
+        {
+          byteLength: source.length,
+          extras: {
+            _pipeline: {
+              source: source,
+            },
+          },
+        },
+        customBuffer,
+      ],
+      bufferViews: [
+        {
+          buffer: 0,
+          byteOffset: 0,
+          byteLength: source.length,
+        },
+        {
+          buffer: 1,
+          byteOffset: 0,
+          byteLength: 8,
+        },
+      ],
+    };
+
+    mergeBuffers(gltf);
+
+    expect(gltf.buffers.length).toBe(2);
+    expect(gltf.buffers[0].extras._pipeline.source).toEqual(
+      Buffer.from([1, 2, 3, 4, 0, 0, 0, 0]),
+    );
+    expect(gltf.buffers[1]).toBe(customBuffer);
+    expect(gltf.buffers[1].uri).toBe("custom.bin");
+    expect(gltf.bufferViews[0].buffer).toBe(0);
+    expect(gltf.bufferViews[1].buffer).toBe(1);
+  });
+
+  it("does not require pipeline extras on meshopt fallback buffers", () => {
+    const gltf = {
+      buffers: [
+        {
+          byteLength: 4,
+          extensions: {
+            EXT_meshopt_compression: {
+              fallback: true,
+            },
+          },
+        },
+      ],
+      bufferViews: [],
+    };
+
+    expect(() => mergeBuffers(gltf)).not.toThrow();
+    expect(gltf.buffers[0].extras._pipeline.mergedBufferName).toBe(
+      "meshopt-fallback-0",
+    );
+  });
 });
