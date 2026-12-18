@@ -110,6 +110,34 @@ describe("writeResources", () => {
     );
   });
 
+  it("sanitizes special characters in generated resource names", () => {
+    const separateResources = {};
+    const options = {
+      separateBuffers: true,
+      separateTextures: true,
+      separateShaders: true,
+      separateResources: separateResources,
+    };
+    gltf.buffers[0].name = "https:my buffer?x#1";
+    gltf.images[0].name = "blob:https:__sandbox image.png";
+    gltf.extensions.KHR_techniques_webgl.shaders[0].name = "../shader:name";
+    writeResources(gltf, options);
+
+    const bufferUri = gltf.buffers[0].uri;
+    const imageUri = gltf.images[0].uri;
+    const shaderUri = gltf.extensions.KHR_techniques_webgl.shaders[0].uri;
+    expect(bufferUri).toBe("https_my_buffer_x_1.bin");
+    expect(imageUri).toBe("blob_https___sandbox_image.png.png");
+    expect(shaderUri).toBe(".._shader_name.glsl");
+    expect(separateResources[bufferUri]).toBeDefined();
+    expect(separateResources[imageUri]).toBeDefined();
+    expect(separateResources[shaderUri]).toBeDefined();
+
+    for (const uri of [bufferUri, imageUri, shaderUri]) {
+      expect(uri).not.toMatch(/[<>:"/\\|?*#%\s]/);
+    }
+  });
+
   it("writes resources as files with gltf name when resources aren't named", () => {
     const separateResources = {};
     const options = {
