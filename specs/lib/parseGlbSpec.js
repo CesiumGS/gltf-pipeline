@@ -173,5 +173,47 @@ describe("parseGlb", () => {
       removePipelineExtras(parsedGltf);
       expect(parsedGltf).toEqual(gltf);
     });
+
+    it("loads binary glTF from an ArrayBuffer", () => {
+      const binaryData = Buffer.from([0, 1, 2, 3, 4, 5]);
+      const gltf = {
+        asset: {
+          version: "2.0",
+        },
+        buffers: [
+          {
+            byteLength: binaryData.length,
+          },
+        ],
+      };
+      let gltfString = JSON.stringify(gltf);
+      while (gltfString.length % 4 !== 0) {
+        gltfString += " ";
+      }
+      const glb = Buffer.alloc(28 + gltfString.length + binaryData.length);
+      glb.write("glTF", 0);
+      glb.writeUInt32LE(2, 4);
+      glb.writeUInt32LE(12 + 8 + gltfString.length + 8 + binaryData.length, 8);
+      glb.writeUInt32LE(gltfString.length, 12);
+      glb.writeUInt32LE(0x4e4f534a, 16);
+      glb.write(gltfString, 20);
+      glb.writeUInt32LE(binaryData.length, 20 + gltfString.length);
+      glb.writeUInt32LE(0x004e4942, 24 + gltfString.length);
+      binaryData.copy(glb, 28 + gltfString.length);
+
+      const arrayBuffer = glb.buffer.slice(
+        glb.byteOffset,
+        glb.byteOffset + glb.byteLength,
+      );
+      const parsedGltf = parseGlb(arrayBuffer);
+      const buffer = parsedGltf.buffers[0];
+      expect(buffer.extras._pipeline.source).toBeInstanceOf(Uint8Array);
+      expect(buffer.extras._pipeline.source.length).toBe(binaryData.length);
+      expect(Array.from(buffer.extras._pipeline.source)).toEqual(
+        Array.from(binaryData),
+      );
+      removePipelineExtras(parsedGltf);
+      expect(parsedGltf).toEqual(gltf);
+    });
   });
 });
