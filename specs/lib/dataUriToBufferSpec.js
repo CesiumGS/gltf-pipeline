@@ -10,6 +10,12 @@ describe("dataUriToBuffer", () => {
     expect(dataUriToBuffer(dataUri)).toEqual(buffer);
   });
 
+  it("does not treat base64 in a non-base64 payload as an encoding marker", () => {
+    const text = "this is not base64 encoded";
+    const dataUri = `data:text/plain,${text}`;
+    expect(dataUriToBuffer(dataUri)).toEqual(Buffer.from(text, "utf8"));
+  });
+
   it("converts utf8 data uri to buffer", () => {
     const buffer = Buffer.from([103, 108, 84, 70]);
     const dataUri = `data:text/plain;charset=utf-8,${buffer.toString("utf8")}`;
